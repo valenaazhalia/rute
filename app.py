@@ -117,9 +117,6 @@ def get_shortest_dist(u, v):
     _, d = routing_system.a_star(u, v)
     return d
 
-# ---------------------------------------------------------
-# SIDEBAR UI
-# ---------------------------------------------------------
 with st.sidebar:
     st.image("https://img.icons8.com/color/96/delivery-scooter.png", width=64)
     st.title("Panel Kontrol")
