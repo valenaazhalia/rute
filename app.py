@@ -1,5 +1,6 @@
 import streamlit as st
 import heapq
+import math
 import networkx as nx
 import matplotlib.pyplot as plt
 
@@ -13,7 +14,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Styling tambahan agar tampilan lebih bersih
 st.markdown("""
     <style>
         .main {
@@ -32,22 +32,28 @@ st.markdown("""
 # CLASS & ALGORITMA
 # ---------------------------------------------------------
 class CourierRoutingSystem:
-    def __init__(self, graph, heuristics=None):
+    def __init__(self, graph, positions=None):
         self.graph = graph
-        self.heuristics = heuristics or {}
+        self.positions = positions or {}
+
+    def heuristic(self, node, goal):
+        if node not in self.positions or goal not in self.positions:
+            return 0.0
+        x1, y1 = self.positions[node]
+        x2, y2 = self.positions[goal]
+        return math.hypot(x2 - x1, y2 - y1)
 
     def a_star(self, start, goal):
         if start == goal:
             return [start], 0
 
         open_set = []
-        # Gunakan heuristik 0 jika goal bukan E agar tetap admissible untuk pasangan bebas
-        h_start = self.heuristics.get(start, 0) if goal == 'E' else 0
+        h_start = self.heuristic(start, goal)
         heapq.heappush(open_set, (h_start, 0, start, [start]))
         g_costs = {start: 0}
 
         while open_set:
-            f, g, current, path = heapq.heappop(open_set)
+            _, g, current, path = heapq.heappop(open_set)
 
             if current == goal:
                 return path, g
@@ -59,21 +65,21 @@ class CourierRoutingSystem:
                 tentative_g = g + weight
                 if neighbor not in g_costs or tentative_g < g_costs[neighbor]:
                     g_costs[neighbor] = tentative_g
-                    h_neighbor = self.heuristics.get(neighbor, 0) if goal == 'E' else 0
-                    f_cost = tentative_g + h_neighbor
+                    f_cost = tentative_g + self.heuristic(neighbor, goal)
                     heapq.heappush(open_set, (f_cost, tentative_g, neighbor, path + [neighbor]))
 
         return None, float('inf')
 
     def greedy_tsp_route(self, depot, destinations, distance_matrix):
-        unvisited = set(destinations)
+        # Urutan deterministik untuk tie-breaking
+        unvisited = sorted(destinations)
         current_location = depot
         route = [depot]
         total_distance = 0
         leg_details = []
 
         while unvisited:
-            next_stop = min(unvisited, key=lambda loc: distance_matrix(current_location, loc))
+            next_stop = min(unvisited, key=lambda loc: (distance_matrix(current_location, loc), loc))
             dist = distance_matrix(current_location, next_stop)
 
             total_distance += dist
@@ -102,10 +108,6 @@ CITY_GRAPH = {
     'E': {'C': 3, 'D': 2}
 }
 
-HEURISTICS = {
-    'Depot': 6, 'A': 5, 'B': 3, 'C': 2, 'D': 1, 'E': 0
-}
-
 NODE_POSITIONS = {
     'Depot': (0, 2),
     'A': (2, 3),
@@ -116,19 +118,25 @@ NODE_POSITIONS = {
 }
 
 VEHICLE_PROFILES = {
-    "Motor Kurir (40 unit/L)": 40.0,
-    "Mobil Van (12 unit/L)": 12.0,
-    "Truk Box Kecil (8 unit/L)": 8.0,
-    "Custom": None
+    "Motor Kurir (40 km/L)": 40.0,
+    "Mobil Van (12 km/L)": 12.0,
+    "Truk Box Kecil (8 km/L)": 8.0,
+    "Custom": 25.0
 }
 
-routing_system = CourierRoutingSystem(CITY_GRAPH, HEURISTICS)
+routing_system = CourierRoutingSystem(CITY_GRAPH, NODE_POSITIONS)
 
 @st.cache_data
+def compute_shortest_path(graph_items, pos_items, u, v):
+    graph = {k: dict(v_dict) for k, v_dict in graph_items}
+    positions = dict(pos_items)
+    system = CourierRoutingSystem(graph, positions)
+    return system.a_star(u, v)
+
 def get_shortest_path_and_dist(u, v):
-    if u == v:
-        return [u], 0
-    return routing_system.a_star(u, v)
+    graph_items = tuple((k, tuple(sorted(v_dict.items()))) for k, v_dict in sorted(CITY_GRAPH.items()))
+    pos_items = tuple(sorted(NODE_POSITIONS.items()))
+    return compute_shortest_path(graph_items, pos_items, u, v)
 
 def get_shortest_dist(u, v):
     _, d = get_shortest_path_and_dist(u, v)
@@ -157,21 +165,24 @@ with st.sidebar:
     st.subheader("⛽ Pengaturan Bahan Bakar")
     vehicle_type = st.selectbox("Jenis Kendaraan", list(VEHICLE_PROFILES.keys()), index=0)
 
-    default_efficiency = VEHICLE_PROFILES[vehicle_type]
-    if default_efficiency is None:
-        fuel_efficiency = st.number_input(
-            "Konsumsi BBM (jarak per liter)",
-            min_value=0.1,
-            value=25.0,
-            step=0.5
-        )
-    else:
-        fuel_efficiency = st.number_input(
-            "Konsumsi BBM (jarak per liter)",
-            min_value=0.1,
-            value=default_efficiency,
-            step=0.5
-        )
+    # Sinkronkan efisiensi saat jenis kendaraan berubah
+    if "last_vehicle_type" not in st.session_state or st.session_state.last_vehicle_type != vehicle_type:
+        st.session_state.last_vehicle_type = vehicle_type
+        st.session_state.fuel_efficiency = VEHICLE_PROFILES[vehicle_type]
+
+    fuel_efficiency = st.number_input(
+        "Konsumsi BBM (km / unit per liter)",
+        min_value=0.1,
+        step=0.5,
+        key="fuel_efficiency"
+    )
+
+    unit_to_km = st.number_input(
+        "Faktor Konversi (km per 1 unit graf)",
+        min_value=0.1,
+        value=1.0,
+        step=0.5
+    )
 
     fuel_price = st.number_input(
         "Harga BBM per Liter (Rp)",
@@ -180,19 +191,26 @@ with st.sidebar:
         step=500
     )
 
+    tank_capacity = st.number_input(
+        "Kapasitas Tangki / Budget BBM (Liter, 0 = tanpa batas)",
+        min_value=0.0,
+        value=0.0,
+        step=1.0
+    )
+
     st.markdown("---")
     st.info(
         "**Tentang Sistem:**\n"
-        "- **Greedy (Nearest Neighbor):** Menentukan urutan kunjungan optimal antar titik.\n"
-        "- **Algoritma A\*:** Menghitung jalur fisik terpendek antar dua lokasi.\n"
-        "- **Estimasi BBM:** `Jarak / Konsumsi BBM`."
+        "- **Greedy (Nearest Neighbor):** Urutan kunjungan deterministik.\n"
+        "- **Algoritma A\*:** Heuristik jarak Euclidean antar titik.\n"
+        "- **Estimasi BBM:** `(Jarak × Faktor km) / Konsumsi BBM`."
     )
 
 # ---------------------------------------------------------
 # MAIN CONTENT UI
 # ---------------------------------------------------------
 st.title("🚚 Sistem Optimasi Rute Kurir")
-st.markdown("Solusi cerdas penjadwalan urutan kiriman dan navigasi jalur terpendek menggunakan kombinasi algoritma **Greedy** dan **A\***.")
+st.markdown("Solusi penjadwalan urutan kiriman dan navigasi jalur terpendek dengan kombinasi **Greedy**, **A\***, dan estimasi **BBM**.")
 st.markdown("---")
 
 if not selected_destinations:
@@ -202,19 +220,23 @@ else:
         depot_node, selected_destinations, get_shortest_dist
     )
 
-    total_fuel_liters = total_dist / fuel_efficiency
+    total_km = total_dist * unit_to_km
+    total_fuel_liters = total_km / fuel_efficiency
     total_fuel_cost = total_fuel_liters * fuel_price
 
-    # Baris Metrik Ringkasan (KPI)
     col_m1, col_m2, col_m3, col_m4 = st.columns(4)
     with col_m1:
-        st.metric(label="Total Jarak Perjalanan", value=f"{total_dist} Unit")
+        st.metric(label="Total Jarak Perjalanan", value=f"{total_km:.1f} km", delta=f"{total_dist} unit")
     with col_m2:
         st.metric(label="Estimasi Bahan Bakar", value=f"{total_fuel_liters:.2f} L")
     with col_m3:
         st.metric(label="Estimasi Biaya BBM", value=f"Rp {total_fuel_cost:,.0f}")
     with col_m4:
         st.metric(label="Jumlah Lokasi Tujuan", value=f"{len(selected_destinations)} Titik")
+
+    if tank_capacity > 0 and total_fuel_liters > tank_capacity:
+        selisih = total_fuel_liters - tank_capacity
+        st.error(f"⚠️ Estimasi BBM ({total_fuel_liters:.2f} L) melebihi kapasitas/budget ({tank_capacity:.2f} L) sebesar {selisih:.2f} L.")
 
     st.markdown("---")
 
@@ -230,10 +252,11 @@ else:
 
             st.markdown("#### Ringkasan Jalur & BBM")
             for idx, (src, dst, d) in enumerate(legs, 1):
-                leg_fuel = d / fuel_efficiency
+                leg_km = d * unit_to_km
+                leg_fuel = leg_km / fuel_efficiency
                 leg_cost = leg_fuel * fuel_price
                 st.markdown(
-                    f"{idx}. Dari **{src}** ke **{dst}** — Jarak: `{d}` unit | "
+                    f"{idx}. Dari **{src}** ke **{dst}** — Jarak: `{leg_km:.1f} km` (`{d}` unit) | "
                     f"BBM: `{leg_fuel:.2f} L` (Rp {leg_cost:,.0f})"
                 )
 
@@ -256,13 +279,15 @@ else:
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_color='#ef4444', node_size=700, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_color='#f59e0b', node_size=600, ax=ax)
 
-            route_edges = []
+            route_edges = set()
             for i in range(len(route) - 1):
-                path, _ = get_shortest_path_and_dist(route[i], route[i+1])
-                for j in range(len(path) - 1):
-                    route_edges.append((path[j], path[j+1]))
+                path, _ = get_shortest_path_and_dist(route[i], route[i + 1])
+                if path:
+                    for j in range(len(path) - 1):
+                        edge = tuple(sorted((path[j], path[j + 1])))
+                        route_edges.add(edge)
 
-            nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=route_edges, width=3, edge_color='#10b981', ax=ax)
+            nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=3, edge_color='#10b981', ax=ax)
 
             plt.axis('off')
             plt.tight_layout()
@@ -271,18 +296,20 @@ else:
 
     with tab2:
         st.subheader("Rincian Segmen, Jalur Fisik (A*), & Bahan Bakar")
-        st.markdown("Tabel ini merinci jalur detail, estimasi BBM, dan biaya per segmen perpindahan.")
+        st.markdown("Tabel ini merinci jalur detail, jarak km, estimasi BBM, dan biaya per segmen perpindahan.")
 
         table_data = []
         for src, dst, d in legs:
             path, _ = get_shortest_path_and_dist(src, dst)
-            path_str = " ➔ ".join(path)
-            leg_fuel = d / fuel_efficiency
+            path_str = " ➔ ".join(path) if path else "-"
+            leg_km = d * unit_to_km
+            leg_fuel = leg_km / fuel_efficiency
             leg_cost = leg_fuel * fuel_price
             table_data.append({
                 "Titik Asal": src,
                 "Titik Tujuan": dst,
-                "Jarak Segmen": d,
+                "Jarak (Unit)": d,
+                "Jarak (km)": round(leg_km, 2),
                 "BBM (Liter)": round(leg_fuel, 3),
                 "Estimasi Biaya (Rp)": round(leg_cost, 0),
                 "Jalur Terpendek (A*)": path_str
