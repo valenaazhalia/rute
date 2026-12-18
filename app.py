@@ -171,34 +171,70 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
+# DATA KOORDINAT (GUDANG + 5 RUMAH) & PROFIL KENDARAAN
+# ---------------------------------------------------------
+COORDS = {
+    "Gudang": (-6.1150, 106.1650),
+    "R1": (-6.1185, 106.1540),
+    "R2": (-6.1260, 106.1490),
+    "R3": (-6.1120, 106.1440),
+    "R4": (-6.1030, 106.1580),
+    "R5": (-6.1340, 106.1620),
+}
+
+def haversine_km(u, v, coords=COORDS):
+    lat1, lon1 = coords[u]
+    lat2, lon2 = coords[v]
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
+
+# Graf lengkap berbobot jarak Haversine (km)
+CITY_GRAPH = {
+    u: {v: haversine_km(u, v) for v in COORDS if v != u}
+    for u in COORDS
+}
+
+# Posisi untuk matplotlib menggunakan (lon, lat)
+NODE_POSITIONS = {name: (lon, lat) for name, (lat, lon) in COORDS.items()}
+
+VEHICLE_PROFILES = {
+    "Motor Kurir (40 km/L)": 40.0,
+    "Mobil Van (12 km/L)": 12.0,
+    "Truk Box Kecil (8 km/L)": 8.0,
+    "Custom": 25.0
+}
+
+# ---------------------------------------------------------
 # CLASS & ALGORITMA
 # ---------------------------------------------------------
 class CourierRoutingSystem:
-    def __init__(self, graph, positions=None):
+    def __init__(self, graph, coords=None):
         self.graph = graph
-        self.positions = positions or {}
+        self.coords = coords or {}
 
     def heuristic(self, node, goal):
-        if node not in self.positions or goal not in self.positions:
+        if node not in self.coords or goal not in self.coords:
             return 0.0
-        x1, y1 = self.positions[node]
-        x2, y2 = self.positions[goal]
-        return math.hypot(x2 - x1, y2 - y1)
+        return haversine_km(node, goal, self.coords)
 
     def a_star(self, start, goal):
         if start == goal:
-            return [start], 0
+            return [start], 0.0
 
         open_set = []
         h_start = self.heuristic(start, goal)
-        heapq.heappush(open_set, (h_start, 0, start, [start]))
-        g_costs = {start: 0}
+        heapq.heappush(open_set, (h_start, 0.0, start, [start]))
+        g_costs = {start: 0.0}
 
         while open_set:
             _, g, current, path = heapq.heappop(open_set)
 
             if current == goal:
-                return path, g
+                return path, round(g, 2)
 
             if current not in self.graph:
                 continue
@@ -216,7 +252,7 @@ class CourierRoutingSystem:
         unvisited = sorted(destinations)
         current_location = depot
         route = [depot]
-        total_distance = 0
+        total_distance = 0.0
         leg_details = []
 
         while unvisited:
@@ -235,49 +271,21 @@ class CourierRoutingSystem:
         leg_details.append((current_location, depot, return_dist))
         route.append(depot)
 
-        return route, total_distance, leg_details
+        return route, round(total_distance, 2), leg_details
 
-# ---------------------------------------------------------
-# DATA GRAF & PROFIL KENDARAAN
-# ---------------------------------------------------------
-CITY_GRAPH = {
-    'Depot': {'A': 2, 'B': 5},
-    'A': {'Depot': 2, 'B': 1, 'C': 4},
-    'B': {'Depot': 5, 'A': 1, 'C': 2, 'D': 7},
-    'C': {'A': 4, 'B': 2, 'D': 1, 'E': 3},
-    'D': {'B': 7, 'C': 1, 'E': 2},
-    'E': {'C': 3, 'D': 2}
-}
-
-NODE_POSITIONS = {
-    'Depot': (0, 2),
-    'A': (2, 3),
-    'B': (2, 1),
-    'C': (4, 2),
-    'D': (6, 1),
-    'E': (6, 3)
-}
-
-VEHICLE_PROFILES = {
-    "Motor Kurir (40 km/L)": 40.0,
-    "Mobil Van (12 km/L)": 12.0,
-    "Truk Box Kecil (8 km/L)": 8.0,
-    "Custom": 25.0
-}
-
-routing_system = CourierRoutingSystem(CITY_GRAPH, NODE_POSITIONS)
+routing_system = CourierRoutingSystem(CITY_GRAPH, COORDS)
 
 @st.cache_data
-def compute_shortest_path(graph_items, pos_items, u, v):
+def compute_shortest_path(graph_items, coords_items, u, v):
     graph = {k: dict(v_dict) for k, v_dict in graph_items}
-    positions = dict(pos_items)
-    system = CourierRoutingSystem(graph, positions)
+    coords = dict(coords_items)
+    system = CourierRoutingSystem(graph, coords)
     return system.a_star(u, v)
 
 def get_shortest_path_and_dist(u, v):
     graph_items = tuple((k, tuple(sorted(v_dict.items()))) for k, v_dict in sorted(CITY_GRAPH.items()))
-    pos_items = tuple(sorted(NODE_POSITIONS.items()))
-    return compute_shortest_path(graph_items, pos_items, u, v)
+    coords_items = tuple(sorted(COORDS.items()))
+    return compute_shortest_path(graph_items, coords_items, u, v)
 
 def get_shortest_dist(u, v):
     _, d = get_shortest_path_and_dist(u, v)
@@ -293,7 +301,7 @@ with st.sidebar:
 
     available_destinations = [node for node in all_nodes if node != depot_node]
     if "selected_destinations" not in st.session_state:
-        st.session_state.selected_destinations = available_destinations[:3]
+        st.session_state.selected_destinations = available_destinations
     else:
         st.session_state.selected_destinations = [
             n for n in st.session_state.selected_destinations if n in available_destinations
@@ -330,13 +338,6 @@ with st.sidebar:
         key="fuel_efficiency"
     )
 
-    unit_to_km = st.number_input(
-        "Skala jarak (km / unit)",
-        min_value=0.1,
-        value=1.0,
-        step=0.5
-    )
-
     fuel_price = st.number_input(
         "Harga BBM (Rp / liter)",
         min_value=0,
@@ -352,7 +353,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.caption("Metode: Greedy Nearest Neighbor untuk urutan stop, A* Euclidean untuk jalur terpendek.")
+    st.caption("Metode: Greedy Nearest Neighbor untuk urutan stop, A* Haversine (km) untuk jalur terpendek.")
 
 # ---------------------------------------------------------
 # HEADER UTAMA
@@ -360,18 +361,17 @@ with st.sidebar:
 st.markdown("""
     <div class="app-header">
         <h1 class="app-title">Optimasi Rute Kurir</h1>
-        <p class="app-subtitle">Urutan pengiriman, jalur terpendek, dan kalkulasi kebutuhan bahan bakar.</p>
+        <p class="app-subtitle">Urutan pengiriman, jalur terpendek berbasis koordinat, dan kalkulasi kebutuhan bahan bakar.</p>
     </div>
 """, unsafe_allow_html=True)
 
 if not selected_destinations:
     st.info("Pilih minimal satu lokasi tujuan di panel kiri untuk menghitung rute.")
 else:
-    route, total_dist, legs = routing_system.greedy_tsp_route(
+    route, total_km, legs = routing_system.greedy_tsp_route(
         depot_node, selected_destinations, get_shortest_dist
     )
 
-    total_km = total_dist * unit_to_km
     total_fuel_liters = total_km / fuel_efficiency
     total_fuel_cost = total_fuel_liters * fuel_price
 
@@ -380,8 +380,8 @@ else:
         <div class="kpi-strip">
             <div class="kpi-cell">
                 <div class="kpi-label">Total Jarak</div>
-                <div class="kpi-value">{total_km:.1f} km</div>
-                <div class="kpi-meta">{total_dist} unit graf · {len(legs)} segmen</div>
+                <div class="kpi-value">{total_km:.2f} km</div>
+                <div class="kpi-meta">Haversine · {len(legs)} segmen</div>
             </div>
             <div class="kpi-cell">
                 <div class="kpi-label">Kebutuhan BBM</div>
@@ -405,7 +405,7 @@ else:
         selisih = total_fuel_liters - tank_capacity
         st.warning(f"Kebutuhan BBM ({total_fuel_liters:.2f} L) melebihi batas tangki ({tank_capacity:.2f} L) sebesar {selisih:.2f} L.")
 
-    tab1, tab2 = st.tabs(["Peta & Urutan Rute", "Tabel Segmen"])
+    tab1, tab2, tab3 = st.tabs(["Peta & Urutan Rute", "Peta Koordinat", "Tabel Segmen"])
 
     with tab1:
         col_left, col_right = st.columns([1.05, 1.15], gap="large")
@@ -419,20 +419,19 @@ else:
 
             st.markdown("##### Rincian Segmen")
             rows_html = []
-            for idx, (src, dst, d) in enumerate(legs, 1):
-                leg_km = d * unit_to_km
-                leg_fuel = leg_km / fuel_efficiency
+            for idx, (src, dst, d_km) in enumerate(legs, 1):
+                leg_fuel = d_km / fuel_efficiency
                 leg_cost = leg_fuel * fuel_price
                 rows_html.append(f"""
                     <div class="leg-row">
                         <span class="leg-route">{idx}. {src} &rarr; {dst}</span>
-                        <span class="leg-stats"><b>{leg_km:.1f} km</b> &nbsp;·&nbsp; {leg_fuel:.2f} L &nbsp;·&nbsp; Rp {leg_cost:,.0f}</span>
+                        <span class="leg-stats"><b>{d_km:.2f} km</b> &nbsp;·&nbsp; {leg_fuel:.2f} L &nbsp;·&nbsp; Rp {leg_cost:,.0f}</span>
                     </div>
                 """)
             st.markdown("".join(rows_html), unsafe_allow_html=True)
 
         with col_right:
-            st.markdown("##### Peta Jaringan")
+            st.markdown("##### Peta Jaringan (Koordinat)")
 
             G = nx.Graph()
             for node, neighbors in CITY_GRAPH.items():
@@ -444,14 +443,7 @@ else:
             ax.set_facecolor('#ffffff')
 
             # Edge non-aktif tipis
-            nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.2, alpha=0.45, edge_color='#cbd5e1', ax=ax)
-            edge_labels = nx.get_edge_attributes(G, 'weight')
-            nx.draw_networkx_edge_labels(
-                G, NODE_POSITIONS, edge_labels=edge_labels,
-                font_size=8, font_color='#64748b',
-                bbox=dict(boxstyle='round,pad=0.15', facecolor='#ffffff', edgecolor='none'),
-                ax=ax
-            )
+            nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.0, alpha=0.25, edge_color='#cbd5e1', ax=ax)
 
             # Edge rute aktif
             route_edges = set()
@@ -463,18 +455,32 @@ else:
 
             nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=2.8, edge_color='#1d4ed8', ax=ax)
 
+            active_edge_labels = {
+                e: f"{G[e[0]][e[1]]['weight']:.2f} km" for e in route_edges
+            }
+            nx.draw_networkx_edge_labels(
+                G, NODE_POSITIONS, edge_labels=active_edge_labels,
+                font_size=7.5, font_color='#1e3a8a',
+                bbox=dict(boxstyle='round,pad=0.15', facecolor='#ffffff', edgecolor='none'),
+                ax=ax
+            )
+
             # Node
             nx.draw_networkx_nodes(G, NODE_POSITIONS, node_size=620, node_color='#f3f4f6', edgecolors='#9ca3af', linewidths=1.2, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_size=660, node_color='#ffffff', edgecolors='#1d4ed8', linewidths=2.0, ax=ax)
-            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=760, node_color='#111827', edgecolors='#111827', linewidths=1.5, ax=ax)
+            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=820, node_color='#111827', edgecolors='#111827', linewidths=1.5, ax=ax)
 
             # Label node
             other_labels = {n: n for n in CITY_GRAPH if n != depot_node}
-            nx.draw_networkx_labels(G, NODE_POSITIONS, labels=other_labels, font_size=9, font_weight='bold', font_color='#111827', ax=ax)
-            nx.draw_networkx_labels(G, NODE_POSITIONS, labels={depot_node: depot_node}, font_size=8.5, font_weight='bold', font_color='#ffffff', ax=ax)
+            nx.draw_networkx_labels(G, NODE_POSITIONS, labels=other_labels, font_size=8.5, font_weight='bold', font_color='#111827', ax=ax)
+            nx.draw_networkx_labels(G, NODE_POSITIONS, labels={depot_node: depot_node}, font_size=8, font_weight='bold', font_color='#ffffff', ax=ax)
 
-            ax.set_xlim(-0.8, 6.8)
-            ax.set_ylim(0.3, 3.7)
+            lons = [p[0] for p in NODE_POSITIONS.values()]
+            lats = [p[1] for p in NODE_POSITIONS.values()]
+            pad_x = (max(lons) - min(lons)) * 0.18
+            pad_y = (max(lats) - min(lats)) * 0.22
+            ax.set_xlim(min(lons) - pad_x, max(lons) + pad_x)
+            ax.set_ylim(min(lats) - pad_y, max(lats) + pad_y)
             plt.axis('off')
             plt.tight_layout()
             st.pyplot(fig)
@@ -489,25 +495,46 @@ else:
             """, unsafe_allow_html=True)
 
     with tab2:
+        st.markdown("##### Sebaran Titik Koordinat")
+        map_data = [
+            {
+                "name": name,
+                "lat": lat,
+                "lon": lon,
+            }
+            for name, (lat, lon) in COORDS.items()
+            if name == depot_node or name in selected_destinations
+        ]
+        st.map(map_data, latitude="lat", longitude="lon", zoom=13)
+        st.caption("Catatan: jarak dihitung dengan rumus Haversine (garis lurus), bukan jarak tempuh jalan raya.")
+
+    with tab3:
         table_data = []
-        for idx, (src, dst, d) in enumerate(legs, 1):
+        for idx, (src, dst, d_km) in enumerate(legs, 1):
             path, _ = get_shortest_path_and_dist(src, dst)
             path_str = " -> ".join(path) if path else "-"
-            leg_km = d * unit_to_km
-            leg_fuel = leg_km / fuel_efficiency
+            leg_fuel = d_km / fuel_efficiency
             leg_cost = leg_fuel * fuel_price
+            dst_lat, dst_lon = COORDS[dst]
             table_data.append({
                 "Segmen": idx,
                 "Asal": src,
                 "Tujuan": dst,
-                "Jarak (Unit)": d,
-                "Jarak (km)": round(leg_km, 2),
+                "Jarak (km)": round(d_km, 2),
                 "BBM (L)": round(leg_fuel, 3),
                 "Biaya (Rp)": int(round(leg_cost, 0)),
-                "Jalur A*": path_str
+                "Jalur A*": path_str,
+                "Google Maps": f"https://www.google.com/maps?q={dst_lat},{dst_lon}"
             })
 
-        st.dataframe(table_data, use_container_width=True, hide_index=True)
+        st.dataframe(
+            table_data,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Google Maps": st.column_config.LinkColumn("Google Maps", display_text="Buka Pin")
+            }
+        )
 
         csv_buffer = io.StringIO()
         writer = csv.DictWriter(csv_buffer, fieldnames=list(table_data[0].keys()))
