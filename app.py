@@ -10,105 +10,162 @@ import matplotlib.pyplot as plt
 # KONFIGURASI HALAMAN
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="Sistem Optimasi Rute Kurir",
-    page_icon="🚚",
+    page_title="Optimasi Rute Kurir",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
 st.markdown("""
     <style>
+        /* Reset & Tipografi */
         .stApp {
-            background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 45%, #ffffff 100%);
+            background-color: #ffffff;
+            color: #111827;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
-        .hero-card {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #0f766e 100%);
-            color: #ffffff;
-            padding: 24px 28px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
-            margin-bottom: 18px;
+        section[data-testid="stSidebar"] {
+            background-color: #f9fafb;
+            border-right: 1px solid #e5e7eb;
         }
-        .hero-card h1 {
-            margin: 0 0 6px 0;
-            font-size: 1.85rem;
-            color: #ffffff;
+        .block-container {
+            padding-top: 2rem;
+            padding-bottom: 2rem;
+            max-width: 1200px;
         }
-        .hero-card p {
+
+        /* Header */
+        .app-header {
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+        }
+        .app-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #111827;
+            letter-spacing: -0.02em;
             margin: 0;
-            color: #cbd5e1;
-            font-size: 0.98rem;
         }
-        .kpi-card {
+        .app-subtitle {
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin: 4px 0 0 0;
+        }
+
+        /* Metrik Baris Datar */
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-top: 4px solid #0d9488;
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .kpi-cell {
+            padding: 16px 20px;
+            border-right: 1px solid #e5e7eb;
+        }
+        .kpi-cell:last-child {
+            border-right: none;
         }
         .kpi-label {
-            font-size: 0.82rem;
-            color: #64748b;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: #6b7280;
+            margin-bottom: 4px;
         }
         .kpi-value {
-            font-size: 1.7rem;
-            font-weight: 700;
-            color: #0f172a;
-            margin: 4px 0 2px 0;
-        }
-        .kpi-sub {
-            font-size: 0.82rem;
-            color: #475569;
-        }
-        .route-stepper {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            background: #ecfdf5;
-            border: 1px solid #a7f3d0;
-            padding: 14px 16px;
-            border-radius: 12px;
-            margin-bottom: 14px;
-        }
-        .route-node {
-            background: #059669;
-            color: #ffffff;
+            font-size: 1.45rem;
             font-weight: 600;
-            padding: 5px 12px;
-            border-radius: 999px;
+            color: #111827;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .kpi-meta {
+            font-size: 0.78rem;
+            color: #9ca3af;
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Urutan Rute */
+        .route-bar {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 12px 16px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             font-size: 0.9rem;
+            color: #111827;
+            margin-bottom: 16px;
         }
-        .route-node.depot {
-            background: #dc2626;
+        .route-bar strong {
+            color: #1d4ed8;
         }
-        .route-arrow {
-            color: #047857;
-            font-weight: 700;
+
+        /* Daftar Segmen */
+        .leg-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 0.88rem;
+            font-variant-numeric: tabular-nums;
         }
-        .leg-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #0d9488;
-            border-radius: 10px;
-            padding: 10px 14px;
-            margin-bottom: 8px;
-            font-size: 0.93rem;
+        .leg-row:last-child {
+            border-bottom: none;
         }
-        .panel-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+        .leg-route {
+            color: #111827;
+            font-weight: 500;
         }
+        .leg-stats {
+            color: #6b7280;
+            font-size: 0.84rem;
+        }
+        .leg-stats b {
+            color: #111827;
+            font-weight: 600;
+        }
+
+        /* Legenda Peta */
+        .map-legend {
+            display: flex;
+            gap: 16px;
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-top: 8px;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+
+        /* Tag Multiselect Sidebar */
         div[data-testid="stSidebar"] .stMultiSelect span[data-baseweb="tag"] {
-            background-color: #0f766e !important;
+            background-color: #111827 !important;
             color: #ffffff !important;
+            border-radius: 4px !important;
+        }
+
+        /* Tombol */
+        .stButton > button, .stDownloadButton > button {
+            border-radius: 6px;
+            border: 1px solid #d1d5db;
+            font-size: 0.84rem;
+            font-weight: 500;
+        }
+
+        /* Tabs */
+        button[data-baseweb="tab"] {
+            font-size: 0.88rem;
+            font-weight: 500;
         }
     </style>
 """, unsafe_allow_html=True)
@@ -181,7 +238,7 @@ class CourierRoutingSystem:
         return route, total_distance, leg_details
 
 # ---------------------------------------------------------
-# DATA GRAF & PROFIL BAHAN BAKAR
+# DATA GRAF & PROFIL KENDARAAN
 # ---------------------------------------------------------
 CITY_GRAPH = {
     'Depot': {'A': 2, 'B': 5},
@@ -230,11 +287,9 @@ def get_shortest_dist(u, v):
 # SIDEBAR
 # ---------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🚚 Panel Kontrol")
-    st.caption("Konfigurasi rute, kendaraan, dan estimasi BBM.")
-
+    st.markdown("#### Parameter Rute")
     all_nodes = list(CITY_GRAPH.keys())
-    depot_node = st.selectbox("📍 Titik Depot (Awal & Akhir)", all_nodes, index=0)
+    depot_node = st.selectbox("Depot (Awal & Akhir)", all_nodes, index=0)
 
     available_destinations = [node for node in all_nodes if node != depot_node]
     if "selected_destinations" not in st.session_state:
@@ -244,73 +299,73 @@ with st.sidebar:
             n for n in st.session_state.selected_destinations if n in available_destinations
         ]
 
-    col_btn1, col_btn2 = st.columns(2)
-    with col_btn1:
-        if st.button("Pilih Semua", use_container_width=True):
-            st.session_state.selected_destinations = available_destinations
-            st.rerun()
-    with col_btn2:
-        if st.button("Reset", use_container_width=True):
-            st.session_state.selected_destinations = []
-            st.rerun()
-
     selected_destinations = st.multiselect(
-        "📦 Lokasi Tujuan Pengiriman",
+        "Tujuan Pengiriman",
         options=available_destinations,
         key="selected_destinations"
     )
 
+    col_btn1, col_btn2 = st.columns(2)
+    with col_btn1:
+        if st.button("Pilih semua", use_container_width=True):
+            st.session_state.selected_destinations = available_destinations
+            st.rerun()
+    with col_btn2:
+        if st.button("Kosongkan", use_container_width=True):
+            st.session_state.selected_destinations = []
+            st.rerun()
+
     st.divider()
-    st.markdown("### ⛽ Pengaturan Bahan Bakar")
-    vehicle_type = st.selectbox("Jenis Kendaraan", list(VEHICLE_PROFILES.keys()), index=0)
+    st.markdown("#### Kendaraan & BBM")
+    vehicle_type = st.selectbox("Profil Kendaraan", list(VEHICLE_PROFILES.keys()), index=0)
 
     if "last_vehicle_type" not in st.session_state or st.session_state.last_vehicle_type != vehicle_type:
         st.session_state.last_vehicle_type = vehicle_type
         st.session_state.fuel_efficiency = VEHICLE_PROFILES[vehicle_type]
 
     fuel_efficiency = st.number_input(
-        "Konsumsi BBM (km / liter)",
+        "Konsumsi (km / liter)",
         min_value=0.1,
         step=0.5,
         key="fuel_efficiency"
     )
 
     unit_to_km = st.number_input(
-        "Faktor Konversi (km / unit)",
+        "Skala jarak (km / unit)",
         min_value=0.1,
         value=1.0,
         step=0.5
     )
 
     fuel_price = st.number_input(
-        "Harga BBM per Liter (Rp)",
+        "Harga BBM (Rp / liter)",
         min_value=0,
         value=10000,
         step=500
     )
 
     tank_capacity = st.number_input(
-        "Batas Tangki / Budget (L, 0 = bebas)",
+        "Batas tangki (L, 0 = bebas)",
         min_value=0.0,
         value=0.0,
         step=1.0
     )
 
     st.divider()
-    st.caption("Greedy menentukan urutan stop • A* mencari jalur terpendek • BBM dihitung dari total km.")
+    st.caption("Metode: Greedy Nearest Neighbor untuk urutan stop, A* Euclidean untuk jalur terpendek.")
 
 # ---------------------------------------------------------
-# HERO HEADER
+# HEADER UTAMA
 # ---------------------------------------------------------
 st.markdown("""
-    <div class="hero-card">
-        <h1>🚚 Sistem Optimasi Rute Kurir</h1>
-        <p>Penjadwalan urutan kiriman (Greedy), navigasi jalur fisik terpendek (A*), serta estimasi konsumsi & biaya BBM.</p>
+    <div class="app-header">
+        <h1 class="app-title">Optimasi Rute Kurir</h1>
+        <p class="app-subtitle">Urutan pengiriman, jalur terpendek, dan kalkulasi kebutuhan bahan bakar.</p>
     </div>
 """, unsafe_allow_html=True)
 
 if not selected_destinations:
-    st.warning("⚠️ Pilih minimal satu lokasi tujuan pengiriman di panel kontrol sebelah kiri.")
+    st.info("Pilih minimal satu lokasi tujuan di panel kiri untuk menghitung rute.")
 else:
     route, total_dist, legs = routing_system.greedy_tsp_route(
         depot_node, selected_destinations, get_shortest_dist
@@ -320,93 +375,85 @@ else:
     total_fuel_liters = total_km / fuel_efficiency
     total_fuel_cost = total_fuel_liters * fuel_price
 
-    # KPI Cards
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.markdown(f"""
-            <div class="kpi-card">
+    # Strip Metrik (Datar & Sejajar)
+    st.markdown(f"""
+        <div class="kpi-strip">
+            <div class="kpi-cell">
                 <div class="kpi-label">Total Jarak</div>
                 <div class="kpi-value">{total_km:.1f} km</div>
-                <div class="kpi-sub">{total_dist} unit graf • {len(legs)} segmen</div>
+                <div class="kpi-meta">{total_dist} unit graf · {len(legs)} segmen</div>
             </div>
-        """, unsafe_allow_html=True)
-    with c2:
-        st.markdown(f"""
-            <div class="kpi-card" style="border-top-color:#0284c7;">
-                <div class="kpi-label">Estimasi BBM</div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Kebutuhan BBM</div>
                 <div class="kpi-value">{total_fuel_liters:.2f} L</div>
-                <div class="kpi-sub">Efisiensi {fuel_efficiency:.1f} km/L</div>
+                <div class="kpi-meta">{fuel_efficiency:.1f} km/L</div>
             </div>
-        """, unsafe_allow_html=True)
-    with c3:
-        st.markdown(f"""
-            <div class="kpi-card" style="border-top-color:#d97706;">
-                <div class="kpi-label">Estimasi Biaya BBM</div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Estimasi Biaya</div>
                 <div class="kpi-value">Rp {total_fuel_cost:,.0f}</div>
-                <div class="kpi-sub">@ Rp {fuel_price:,.0f} / liter</div>
+                <div class="kpi-meta">Rp {fuel_price:,.0f} / L</div>
             </div>
-        """, unsafe_allow_html=True)
-    with c4:
-        st.markdown(f"""
-            <div class="kpi-card" style="border-top-color:#6366f1;">
-                <div class="kpi-label">Lokasi Tujuan</div>
-                <div class="kpi-value">{len(selected_destinations)} Titik</div>
-                <div class="kpi-sub">Depot: {depot_node}</div>
+            <div class="kpi-cell">
+                <div class="kpi-label">Titik Tujuan</div>
+                <div class="kpi-value">{len(selected_destinations)} titik</div>
+                <div class="kpi-meta">Depot: {depot_node}</div>
             </div>
-        """, unsafe_allow_html=True)
+        </div>
+    """, unsafe_allow_html=True)
 
     if tank_capacity > 0 and total_fuel_liters > tank_capacity:
         selisih = total_fuel_liters - tank_capacity
-        st.error(f"⚠️ Estimasi BBM ({total_fuel_liters:.2f} L) melebihi batas/budget ({tank_capacity:.2f} L) sebesar {selisih:.2f} L.")
+        st.warning(f"Kebutuhan BBM ({total_fuel_liters:.2f} L) melebihi batas tangki ({tank_capacity:.2f} L) sebesar {selisih:.2f} L.")
 
-    st.write("")
-    tab1, tab2 = st.tabs(["🗺️ Visualisasi & Urutan Rute", "📋 Rincian Segmen & Export"])
+    tab1, tab2 = st.tabs(["Peta & Urutan Rute", "Tabel Segmen"])
 
     with tab1:
-        col_left, col_right = st.columns([1.15, 1])
+        col_left, col_right = st.columns([1.05, 1.15], gap="large")
 
         with col_left:
-            st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-            st.subheader("Urutan Rute Kunjungan")
+            st.markdown("##### Urutan Kunjungan")
+            formatted_route = " &rarr; ".join(
+                f"<strong>{n}</strong>" if n == depot_node else n for n in route
+            )
+            st.markdown(f'<div class="route-bar">{formatted_route}</div>', unsafe_allow_html=True)
 
-            chips = []
-            for idx, node in enumerate(route):
-                cls = "route-node depot" if node == depot_node else "route-node"
-                chips.append(f'<span class="{cls}">{node}</span>')
-                if idx < len(route) - 1:
-                    chips.append('<span class="route-arrow">➔</span>')
-            st.markdown(f'<div class="route-stepper">{"".join(chips)}</div>', unsafe_allow_html=True)
-
-            st.markdown("#### Ringkasan per Segmen")
+            st.markdown("##### Rincian Segmen")
+            rows_html = []
             for idx, (src, dst, d) in enumerate(legs, 1):
                 leg_km = d * unit_to_km
                 leg_fuel = leg_km / fuel_efficiency
                 leg_cost = leg_fuel * fuel_price
-                st.markdown(f"""
-                    <div class="leg-card">
-                        <strong>{idx}. {src} ➔ {dst}</strong><br>
-                        <span style="color:#475569;">Jarak: <b>{leg_km:.1f} km</b> ({d} unit) • BBM: <b>{leg_fuel:.2f} L</b> • Biaya: <b>Rp {leg_cost:,.0f}</b></span>
+                rows_html.append(f"""
+                    <div class="leg-row">
+                        <span class="leg-route">{idx}. {src} &rarr; {dst}</span>
+                        <span class="leg-stats"><b>{leg_km:.1f} km</b> &nbsp;·&nbsp; {leg_fuel:.2f} L &nbsp;·&nbsp; Rp {leg_cost:,.0f}</span>
                     </div>
-                """, unsafe_allow_html=True)
-            st.markdown('</div>', unsafe_allow_html=True)
+                """)
+            st.markdown("".join(rows_html), unsafe_allow_html=True)
 
         with col_right:
-            st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-            st.subheader("Peta Jaringan")
+            st.markdown("##### Peta Jaringan")
 
             G = nx.Graph()
             for node, neighbors in CITY_GRAPH.items():
                 for neighbor, weight in neighbors.items():
                     G.add_edge(node, neighbor, weight=weight)
 
-            fig, ax = plt.subplots(figsize=(6.2, 4.6))
+            fig, ax = plt.subplots(figsize=(6.4, 4.2))
             fig.patch.set_facecolor('#ffffff')
             ax.set_facecolor('#ffffff')
 
-            nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.4, alpha=0.35, edge_color='#94a3b8', ax=ax)
+            # Edge non-aktif tipis
+            nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.2, alpha=0.45, edge_color='#cbd5e1', ax=ax)
             edge_labels = nx.get_edge_attributes(G, 'weight')
-            nx.draw_networkx_edge_labels(G, NODE_POSITIONS, edge_labels=edge_labels, font_size=8.5, ax=ax)
+            nx.draw_networkx_edge_labels(
+                G, NODE_POSITIONS, edge_labels=edge_labels,
+                font_size=8, font_color='#64748b',
+                bbox=dict(boxstyle='round,pad=0.15', facecolor='#ffffff', edgecolor='none'),
+                ax=ax
+            )
 
+            # Edge rute aktif
             route_edges = set()
             for i in range(len(route) - 1):
                 path, _ = get_shortest_path_and_dist(route[i], route[i + 1])
@@ -414,30 +461,38 @@ else:
                     for j in range(len(path) - 1):
                         route_edges.add(tuple(sorted((path[j], path[j + 1]))))
 
-            nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=3.5, edge_color='#059669', ax=ax)
-            nx.draw_networkx_nodes(G, NODE_POSITIONS, node_size=650, node_color='#e2e8f0', edgecolors='#64748b', linewidths=1.2, ax=ax)
-            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_size=700, node_color='#f59e0b', edgecolors='#b45309', linewidths=1.5, ax=ax)
-            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=820, node_color='#ef4444', edgecolors='#991b1b', linewidths=1.8, ax=ax)
-            nx.draw_networkx_labels(G, NODE_POSITIONS, font_size=9.5, font_weight='bold', font_color='#0f172a', ax=ax)
+            nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=2.8, edge_color='#1d4ed8', ax=ax)
 
-            ax.set_xlim(-0.8, 6.9)
-            ax.set_ylim(0.2, 3.8)
+            # Node
+            nx.draw_networkx_nodes(G, NODE_POSITIONS, node_size=620, node_color='#f3f4f6', edgecolors='#9ca3af', linewidths=1.2, ax=ax)
+            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_size=660, node_color='#ffffff', edgecolors='#1d4ed8', linewidths=2.0, ax=ax)
+            nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=760, node_color='#111827', edgecolors='#111827', linewidths=1.5, ax=ax)
+
+            # Label node
+            other_labels = {n: n for n in CITY_GRAPH if n != depot_node}
+            nx.draw_networkx_labels(G, NODE_POSITIONS, labels=other_labels, font_size=9, font_weight='bold', font_color='#111827', ax=ax)
+            nx.draw_networkx_labels(G, NODE_POSITIONS, labels={depot_node: depot_node}, font_size=8.5, font_weight='bold', font_color='#ffffff', ax=ax)
+
+            ax.set_xlim(-0.8, 6.8)
+            ax.set_ylim(0.3, 3.7)
             plt.axis('off')
             plt.tight_layout()
             st.pyplot(fig)
             plt.close(fig)
 
-            st.caption("🔴 Depot  •  🟠 Tujuan terpilih  •  🟢 Jalur aktif A*")
-            st.markdown('</div>', unsafe_allow_html=True)
+            st.markdown("""
+                <div class="map-legend">
+                    <span><span class="legend-dot" style="background:#111827;"></span>Depot</span>
+                    <span><span class="legend-dot" style="background:#ffffff; border:2px solid #1d4ed8;"></span>Tujuan</span>
+                    <span><span class="legend-dot" style="background:#1d4ed8;"></span>Jalur aktif</span>
+                </div>
+            """, unsafe_allow_html=True)
 
     with tab2:
-        st.markdown('<div class="panel-card">', unsafe_allow_html=True)
-        st.subheader("Detail Tabel Segmen & Jalur A*")
-
         table_data = []
         for idx, (src, dst, d) in enumerate(legs, 1):
             path, _ = get_shortest_path_and_dist(src, dst)
-            path_str = " ➔ ".join(path) if path else "-"
+            path_str = " -> ".join(path) if path else "-"
             leg_km = d * unit_to_km
             leg_fuel = leg_km / fuel_efficiency
             leg_cost = leg_fuel * fuel_price
@@ -448,7 +503,7 @@ else:
                 "Jarak (Unit)": d,
                 "Jarak (km)": round(leg_km, 2),
                 "BBM (L)": round(leg_fuel, 3),
-                "Biaya (Rp)": round(leg_cost, 0),
+                "Biaya (Rp)": int(round(leg_cost, 0)),
                 "Jalur A*": path_str
             })
 
@@ -460,9 +515,8 @@ else:
         writer.writerows(table_data)
 
         st.download_button(
-            label="⬇️ Unduh Rincian Rute (CSV)",
+            label="Unduh CSV",
             data=csv_buffer.getvalue(),
             file_name="rute_kurir_bbm.csv",
             mime="text/csv"
         )
-        st.markdown('</div>', unsafe_allow_html=True)
