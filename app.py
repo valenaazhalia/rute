@@ -120,7 +120,7 @@ def get_shortest_dist(u, v):
 with st.sidebar:
     st.image("https://img.icons8.com/color/96/delivery-scooter.png", width=64)
     st.title("Panel Kontrol")
-    st.markdown("Konfigurasi parameeter pengiriman kurir.")
+    st.markdown("Konfigurasi parameter pengiriman kurir.")
     
     st.markdown("---")
     all_nodes = list(CITY_GRAPH.keys())
