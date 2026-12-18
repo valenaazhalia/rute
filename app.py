@@ -3,6 +3,8 @@ import heapq
 import math
 import csv
 import io
+import re
+import requests
 import networkx as nx
 import matplotlib.pyplot as plt
 
@@ -171,15 +173,50 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# DATA KOORDINAT (GUDANG + 5 RUMAH) & PROFIL KENDARAAN
+# DATA LINK & KOORDINAT (GUDANG + 5 RUMAH)
 # ---------------------------------------------------------
-COORDS = {
+LOCATION_LINKS = {
+    "Gudang": "https://www.google.com/maps?q=-6.1150,106.1650",
+    "R1": "https://maps.app.goo.gl/6cwirP7mS7EQHbyQ7",
+    "R2": "https://www.google.com/maps?q=-6.1260,106.1490",
+    "R3": "https://www.google.com/maps?q=-6.1120,106.1440",
+    "R4": "https://www.google.com/maps?q=-6.1030,106.1580",
+    "R5": "https://www.google.com/maps?q=-6.1340,106.1620",
+}
+
+FALLBACK_COORDS = {
     "Gudang": (-6.1150, 106.1650),
     "R1": (-6.1185, 106.1540),
     "R2": (-6.1260, 106.1490),
     "R3": (-6.1120, 106.1440),
     "R4": (-6.1030, 106.1580),
     "R5": (-6.1340, 106.1620),
+}
+
+@st.cache_data(show_spinner=False)
+def resolve_url_coords(url: str, fallback: tuple[float, float]) -> tuple[float, float]:
+    # Jika URL sudah memuat koordinat langsung
+    direct = re.search(r"[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)", url)
+    if direct:
+        return float(direct.group(1)), float(direct.group(2))
+
+    try:
+        resp = requests.get(url, allow_redirects=True, timeout=5)
+        final_url = resp.url
+        match = (
+            re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+)", final_url)
+            or re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)", final_url)
+            or re.search(r"[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)", final_url)
+        )
+        if match:
+            return float(match.group(1)), float(match.group(2))
+    except Exception:
+        pass
+    return fallback
+
+COORDS = {
+    name: resolve_url_coords(LOCATION_LINKS[name], FALLBACK_COORDS[name])
+    for name in FALLBACK_COORDS
 }
 
 def haversine_km(u, v, coords=COORDS):
@@ -444,16 +481,15 @@ else:
             fig.patch.set_facecolor('#ffffff')
             ax.set_facecolor('#ffffff')
 
-            # Edge non-aktif tipis
             nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.0, alpha=0.25, edge_color='#cbd5e1', ax=ax)
 
-            # Edge rute aktif
             route_edges = set()
             for i in range(len(route) - 1):
                 path, _ = get_shortest_path_and_dist(route[i], route[i + 1])
                 if path:
                     for j in range(len(path) - 1):
-                        route_edges.add(tuple(sorted((path[j], path[j + 1]))))
+                        edge = tuple(sorted((path[j], path[j + 1])))
+                        route_edges.add(edge)
 
             nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=2.8, edge_color='#1d4ed8', ax=ax)
 
@@ -467,12 +503,10 @@ else:
                 ax=ax
             )
 
-            # Node
             nx.draw_networkx_nodes(G, NODE_POSITIONS, node_size=620, node_color='#f3f4f6', edgecolors='#9ca3af', linewidths=1.2, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_size=660, node_color='#ffffff', edgecolors='#1d4ed8', linewidths=2.0, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=820, node_color='#111827', edgecolors='#111827', linewidths=1.5, ax=ax)
 
-            # Label node
             other_labels = {n: n for n in CITY_GRAPH if n != depot_node}
             nx.draw_networkx_labels(G, NODE_POSITIONS, labels=other_labels, font_size=8.5, font_weight='bold', font_color='#111827', ax=ax)
             nx.draw_networkx_labels(G, NODE_POSITIONS, labels={depot_node: depot_node}, font_size=8, font_weight='bold', font_color='#ffffff', ax=ax)
@@ -508,7 +542,7 @@ else:
             if name == depot_node or name in selected_destinations
         ]
         st.map(map_data, latitude="lat", longitude="lon", zoom=13)
-        st.caption("Catatan: jarak dihitung dengan rumus Haversine (garis lurus), bukan jarak tempuh jalan raya.")
+        st.caption("Koordinat di-resolve dari LOCATION_LINKS (dengan fallback otomatis bila offline). Jarak memakai Haversine.")
 
     with tab3:
         table_data = []
@@ -517,7 +551,6 @@ else:
             path_str = " -> ".join(path) if path else "-"
             leg_fuel = d_km / fuel_efficiency
             leg_cost = leg_fuel * fuel_price
-            dst_lat, dst_lon = COORDS[dst]
             table_data.append({
                 "Segmen": idx,
                 "Asal": src,
@@ -526,7 +559,7 @@ else:
                 "BBM (L)": round(leg_fuel, 3),
                 "Biaya (Rp)": int(round(leg_cost, 0)),
                 "Jalur A*": path_str,
-                "Google Maps": f"https://www.google.com/maps?q={dst_lat},{dst_lon}"
+                "Google Maps": LOCATION_LINKS.get(dst, "")
             })
 
         st.dataframe(
