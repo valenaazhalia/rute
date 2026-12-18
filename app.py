@@ -301,11 +301,17 @@ with st.sidebar:
 
     available_destinations = [node for node in all_nodes if node != depot_node]
     if "selected_destinations" not in st.session_state:
-        st.session_state.selected_destinations = available_destinations
+        st.session_state.selected_destinations = list(available_destinations)
     else:
         st.session_state.selected_destinations = [
             n for n in st.session_state.selected_destinations if n in available_destinations
         ]
+
+    def select_all_destinations():
+        st.session_state["selected_destinations"] = list(available_destinations)
+
+    def clear_destinations():
+        st.session_state["selected_destinations"] = []
 
     selected_destinations = st.multiselect(
         "Tujuan Pengiriman",
@@ -315,13 +321,9 @@ with st.sidebar:
 
     col_btn1, col_btn2 = st.columns(2)
     with col_btn1:
-        if st.button("Pilih semua", use_container_width=True):
-            st.session_state.selected_destinations = available_destinations
-            st.rerun()
+        st.button("Pilih semua", use_container_width=True, on_click=select_all_destinations)
     with col_btn2:
-        if st.button("Kosongkan", use_container_width=True):
-            st.session_state.selected_destinations = []
-            st.rerun()
+        st.button("Kosongkan", use_container_width=True, on_click=clear_destinations)
 
     st.divider()
     st.markdown("#### Kendaraan & BBM")
