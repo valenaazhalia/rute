@@ -171,15 +171,15 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------
-# DATA KOORDINAT (GUDANG + 5 RUMAH) & PROFIL KENDARAAN
+# DATA KOORDINAT (KLUSTER JL. K.H. SOCHARI, SUMUR PECUNG, SERANG)
 # ---------------------------------------------------------
 COORDS = {
-    "Gudang": (-6.1150, 106.1650),
-    "R1": (-6.1185, 106.1540),
-    "R2": (-6.1260, 106.1490),
-    "R3": (-6.1120, 106.1440),
-    "R4": (-6.1030, 106.1580),
-    "R5": (-6.1340, 106.1620),
+    "Gudang": (-6.1186, 106.1536),  # Acuan Jl. K.H. Sochari No. 5, Sumur Pecung
+    "R1": (-6.1174, 106.1531),      # Sisi barat laut koridor Sochari / Jus Bokir
+    "R2": (-6.1198, 106.1528),      # Sisi barat daya dekat Prodia / Al-Barokah
+    "R3": (-6.1209, 106.1537),      # Sisi selatan dekat Jl. K.H. Sochari bawah
+    "R4": (-6.1179, 106.1546),      # Sisi timur laut arah Jl. Jend. Ahmad Yani
+    "R5": (-6.1195, 106.1551),      # Sisi tenggara blok permukiman sekitar
 }
 
 def haversine_km(u, v, coords=COORDS):
@@ -190,7 +190,7 @@ def haversine_km(u, v, coords=COORDS):
     dp = math.radians(lat2 - lat1)
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 2)
+    return round(2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a)), 3)
 
 # Graf lengkap berbobot jarak Haversine (km)
 CITY_GRAPH = {
@@ -234,7 +234,7 @@ class CourierRoutingSystem:
             _, g, current, path = heapq.heappop(open_set)
 
             if current == goal:
-                return path, round(g, 2)
+                return path, round(g, 3)
 
             if current not in self.graph:
                 continue
@@ -271,7 +271,7 @@ class CourierRoutingSystem:
         leg_details.append((current_location, depot, return_dist))
         route.append(depot)
 
-        return route, round(total_distance, 2), leg_details
+        return route, round(total_distance, 3), leg_details
 
 routing_system = CourierRoutingSystem(CITY_GRAPH, COORDS)
 
@@ -363,7 +363,7 @@ with st.sidebar:
 st.markdown("""
     <div class="app-header">
         <h1 class="app-title">Optimasi Rute Kurir</h1>
-        <p class="app-subtitle">Urutan pengiriman, jalur terpendek berbasis koordinat, dan kalkulasi kebutuhan bahan bakar.</p>
+        <p class="app-subtitle">Klaster Jl. K.H. Sochari, Sumur Pecung, Serang — urutan pengiriman, jalur terpendek, dan estimasi BBM.</p>
     </div>
 """, unsafe_allow_html=True)
 
@@ -382,12 +382,12 @@ else:
         <div class="kpi-strip">
             <div class="kpi-cell">
                 <div class="kpi-label">Total Jarak</div>
-                <div class="kpi-value">{total_km:.2f} km</div>
+                <div class="kpi-value">{total_km:.3f} km</div>
                 <div class="kpi-meta">Haversine · {len(legs)} segmen</div>
             </div>
             <div class="kpi-cell">
                 <div class="kpi-label">Kebutuhan BBM</div>
-                <div class="kpi-value">{total_fuel_liters:.2f} L</div>
+                <div class="kpi-value">{total_fuel_liters:.3f} L</div>
                 <div class="kpi-meta">{fuel_efficiency:.1f} km/L</div>
             </div>
             <div class="kpi-cell">
@@ -405,7 +405,7 @@ else:
 
     if tank_capacity > 0 and total_fuel_liters > tank_capacity:
         selisih = total_fuel_liters - tank_capacity
-        st.warning(f"Kebutuhan BBM ({total_fuel_liters:.2f} L) melebihi batas tangki ({tank_capacity:.2f} L) sebesar {selisih:.2f} L.")
+        st.warning(f"Kebutuhan BBM ({total_fuel_liters:.3f} L) melebihi batas tangki ({tank_capacity:.2f} L) sebesar {selisih:.3f} L.")
 
     tab1, tab2, tab3 = st.tabs(["Peta & Urutan Rute", "Peta Koordinat", "Tabel Segmen"])
 
@@ -427,7 +427,7 @@ else:
                 rows_html.append(f"""
                     <div class="leg-row">
                         <span class="leg-route">{idx}. {src} &rarr; {dst}</span>
-                        <span class="leg-stats"><b>{d_km:.2f} km</b> &nbsp;·&nbsp; {leg_fuel:.2f} L &nbsp;·&nbsp; Rp {leg_cost:,.0f}</span>
+                        <span class="leg-stats"><b>{d_km:.3f} km</b> &nbsp;·&nbsp; {leg_fuel:.3f} L &nbsp;·&nbsp; Rp {leg_cost:,.0f}</span>
                     </div>
                 """)
             st.markdown("".join(rows_html), unsafe_allow_html=True)
@@ -444,43 +444,40 @@ else:
             fig.patch.set_facecolor('#ffffff')
             ax.set_facecolor('#ffffff')
 
-            # Edge non-aktif tipis
             nx.draw_networkx_edges(G, NODE_POSITIONS, width=1.0, alpha=0.25, edge_color='#cbd5e1', ax=ax)
 
-            # Edge rute aktif
             route_edges = set()
             for i in range(len(route) - 1):
                 path, _ = get_shortest_path_and_dist(route[i], route[i + 1])
                 if path:
                     for j in range(len(path) - 1):
-                        route_edges.add(tuple(sorted((path[j], path[j + 1]))))
+                        edge = tuple(sorted((path[j], path[j + 1])))
+                        route_edges.add(edge)
 
             nx.draw_networkx_edges(G, NODE_POSITIONS, edgelist=list(route_edges), width=2.8, edge_color='#1d4ed8', ax=ax)
 
             active_edge_labels = {
-                e: f"{G[e[0]][e[1]]['weight']:.2f} km" for e in route_edges
+                e: f"{G[e[0]][e[1]]['weight']:.3f} km" for e in route_edges
             }
             nx.draw_networkx_edge_labels(
                 G, NODE_POSITIONS, edge_labels=active_edge_labels,
-                font_size=7.5, font_color='#1e3a8a',
+                font_size=7.2, font_color='#1e3a8a',
                 bbox=dict(boxstyle='round,pad=0.15', facecolor='#ffffff', edgecolor='none'),
                 ax=ax
             )
 
-            # Node
             nx.draw_networkx_nodes(G, NODE_POSITIONS, node_size=620, node_color='#f3f4f6', edgecolors='#9ca3af', linewidths=1.2, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=selected_destinations, node_size=660, node_color='#ffffff', edgecolors='#1d4ed8', linewidths=2.0, ax=ax)
             nx.draw_networkx_nodes(G, NODE_POSITIONS, nodelist=[depot_node], node_size=820, node_color='#111827', edgecolors='#111827', linewidths=1.5, ax=ax)
 
-            # Label node
             other_labels = {n: n for n in CITY_GRAPH if n != depot_node}
             nx.draw_networkx_labels(G, NODE_POSITIONS, labels=other_labels, font_size=8.5, font_weight='bold', font_color='#111827', ax=ax)
             nx.draw_networkx_labels(G, NODE_POSITIONS, labels={depot_node: depot_node}, font_size=8, font_weight='bold', font_color='#ffffff', ax=ax)
 
             lons = [p[0] for p in NODE_POSITIONS.values()]
             lats = [p[1] for p in NODE_POSITIONS.values()]
-            pad_x = (max(lons) - min(lons)) * 0.18
-            pad_y = (max(lats) - min(lats)) * 0.22
+            pad_x = max((max(lons) - min(lons)) * 0.22, 0.0008)
+            pad_y = max((max(lats) - min(lats)) * 0.25, 0.0008)
             ax.set_xlim(min(lons) - pad_x, max(lons) + pad_x)
             ax.set_ylim(min(lats) - pad_y, max(lats) + pad_y)
             plt.axis('off')
@@ -507,8 +504,8 @@ else:
             for name, (lat, lon) in COORDS.items()
             if name == depot_node or name in selected_destinations
         ]
-        st.map(map_data, latitude="lat", longitude="lon", zoom=13)
-        st.caption("Catatan: jarak dihitung dengan rumus Haversine (garis lurus), bukan jarak tempuh jalan raya.")
+        st.map(map_data, latitude="lat", longitude="lon", zoom=16)
+        st.caption("Estimasi klaster sekitar Jl. K.H. Sochari No. 5, Sumur Pecung, Serang. Jarak memakai Haversine (garis lurus).")
 
     with tab3:
         table_data = []
@@ -522,8 +519,8 @@ else:
                 "Segmen": idx,
                 "Asal": src,
                 "Tujuan": dst,
-                "Jarak (km)": round(d_km, 2),
-                "BBM (L)": round(leg_fuel, 3),
+                "Jarak (km)": round(d_km, 3),
+                "BBM (L)": round(leg_fuel, 4),
                 "Biaya (Rp)": int(round(leg_cost, 0)),
                 "Jalur A*": path_str,
                 "Google Maps": f"https://www.google.com/maps?q={dst_lat},{dst_lon}"
