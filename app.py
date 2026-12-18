@@ -531,49 +531,17 @@ else:
             """, unsafe_allow_html=True)
 
     with tab2:
-        import pydeck as pdk
         import streamlit.components.v1 as components
 
-        st.markdown("##### Sebaran Titik Koordinat (Marker Terpisah)")
         active_names = [depot_node] + [n for n in selected_destinations if n != depot_node]
-        map_rows = [
-            {
-                "name": name,
-                "role": "Depot" if name == depot_node else "Tujuan",
-                "lat": COORDS[name][0],
-                "lon": COORDS[name][1],
-                "color": [17, 24, 39, 230] if name == depot_node else [220, 38, 38, 230],
-            }
-            for name in active_names
-        ]
-
-        center_lat, center_lon = COORDS[depot_node]
-        layer = pdk.Layer(
-            "ScatterplotLayer",
-            data=map_rows,
-            get_position=["lon", "lat"],
-            get_color="color",
-            get_radius=18,          # kecil agar tidak menutupi 1 wilayah
-            radius_min_pixels=6,
-            radius_max_pixels=12,
-            pickable=True,
-        )
-        view_state = pdk.ViewState(latitude=center_lat, longitude=center_lon, zoom=15, pitch=0)
-        st.pydeck_chart(
-            pdk.Deck(
-                map_style=None,
-                initial_view_state=view_state,
-                layers=[layer],
-                tooltip={"text": "{name} ({role})\n{lat}, {lon}"},
-            ),
-            use_container_width=True,
-        )
-
-        st.markdown("##### Pratinjau Pin Google Maps")
-        focus_node = st.selectbox("Pilih titik untuk ditampilkan", active_names, key="gmaps_focus_node")
+        focus_node = st.selectbox("Pilih lokasi", active_names, key="gmaps_focus_node")
         lat, lon = COORDS[focus_node]
-        embed_url = f"https://www.google.com/maps?q={lat},{lon}&z=17&output=embed"
-        components.iframe(embed_url, height=360)
+
+        embed_url = f"https://www.google.com/maps?q={lat},{lon}&z=16&output=embed"
+        components.iframe(embed_url, height=460)
+
+        gmaps_url = LOCATION_LINKS.get(focus_node, f"https://www.google.com/maps?q={lat},{lon}")
+        st.link_button("Buka di Google Maps", gmaps_url)
 
     with tab3:
         table_data = []
